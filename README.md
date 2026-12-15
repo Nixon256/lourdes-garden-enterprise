@@ -202,5 +202,12 @@ npm run db:seed          # Seed database
 npm run lint             # Run ESLint
 npm run type-check       # TypeScript check
 ```
+## Deployment Infrastructure
+
+- Source Control: GitHub
+- CI/CD: Google Cloud Build
+- QA Hosting: Google Cloud Run
+- Database: Neon PostgreSQL
+- Production Domain: lourdesgarden.com
 
 🌿 From Our Farm to the World 🌍
