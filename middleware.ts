@@ -1,32 +1,41 @@
 /**
  * @file middleware.ts
- * @description Next.js 16 Edge Middleware
+ * @description Next.js 16 Middleware
  *
- * ARCHITECTURE: Bifurcated Security Model — Layer 1 (Edge)
- * ─────────────────────────────────────────────────────────
- * Edge layer: cookie-presence gate (fast, no DB, no crypto)
- * Server layer: getServerSession (Prisma + NextAuth — real auth)
+ * Lourdes Garden Enterprise
  *
- * The previous architecture used verifyJwt at the edge which could not
- * decode NextAuth's default JWT format, causing authenticated users to
- * be redirected back to login. Fixed by using cookie presence as the
- * edge gate and delegating real role checks to the server layer.
+ * Security architecture:
+ * Layer 1: Middleware cookie-presence checks
+ * Layer 2: NextAuth server-side authentication
+ * Layer 3: Database role and account status verification
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 
-// ─── Route Rules ─────────────────────────────────────────────────────────────
-
+// Route Rules
 const ADMIN_ROUTES = ['/admin']
 const AUTH_ROUTES = ['/customer']
-const REDIRECT_IF_AUTHED = ['/login', '/register']
 
-// ─── Security Headers ─────────────────────────────────────────────────────────
+// Apply Security Headers
+function applySecurityHeaders(
+    response: NextResponse
+): NextResponse {
 
-function applySecurityHeaders(response: NextResponse): NextResponse {
-    response.headers.set('X-Content-Type-Options', 'nosniff')
-    response.headers.set('X-Frame-Options', 'DENY')
-    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload')
+    response.headers.set(
+        'X-Content-Type-Options',
+        'nosniff'
+    )
+
+    response.headers.set(
+        'X-Frame-Options',
+        'DENY'
+    )
+
+    response.headers.set(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains; preload'
+    )
+
     response.headers.set(
         'Content-Security-Policy',
         [
@@ -43,49 +52,76 @@ function applySecurityHeaders(response: NextResponse): NextResponse {
             "upgrade-insecure-requests",
         ].join('; ')
     )
-    response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), browsing-topics=()')
-    response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin')
+
+    response.headers.set(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=(), browsing-topics=()'
+    )
+
+    response.headers.set(
+        'Referrer-Policy',
+        'strict-origin-when-cross-origin'
+    )
+
     return response
 }
 
-// ─── Cookie presence check (edge-safe, no crypto needed) ─────────────────────
-
+// Check NextAuth session cookie presence
 function hasSessionCookie(req: NextRequest): boolean {
-    // NextAuth sets one of these depending on HTTP vs HTTPS
     return !!(
         req.cookies.get('next-auth.session-token')?.value ||
         req.cookies.get('__Secure-next-auth.session-token')?.value
     )
 }
 
-// ─── Edge Proxy Handler ───────────────────────────────────────────────────────
+// Middleware Handler
+export default async function proxy(
+    req: NextRequest
+): Promise<NextResponse> {
 
-export default async function proxy(req: NextRequest): Promise<NextResponse> {
     const { pathname } = req.nextUrl
-
-    // Quick cookie presence check at the edge.
-    // Real JWT/role verification happens server-side via getServerSession.
     const hasSession = hasSessionCookie(req)
 
-    // 1. Already logged in + hitting login/register → redirect to dashboard
-    if (hasSession && REDIRECT_IF_AUTHED.some((r) => pathname.startsWith(r))) {
-        return applySecurityHeaders(NextResponse.redirect(new URL('/admin/dashboard', req.url)))
+    // 1. Public registration is disabled
+    if (pathname === '/register') {
+        return applySecurityHeaders(
+            NextResponse.redirect(
+                new URL('/login', req.url)
+            )
+        )
     }
 
-    // 2. Admin routes — disabled for live (v2 feature)
-    if (ADMIN_ROUTES.some((r) => pathname.startsWith(r))) {
-        return applySecurityHeaders(NextResponse.redirect(new URL('/', req.url)))
+    // 2. Identify protected Admin routes
+    const isAdminRoute = ADMIN_ROUTES.some(
+        (route) =>
+            pathname === route ||
+            pathname.startsWith(`${route}/`)
+    )
+
+    // 3. Identify protected Customer routes
+    const isCustomerRoute = AUTH_ROUTES.some(
+        (route) =>
+            pathname === route ||
+            pathname.startsWith(`${route}/`)
+    )
+
+    // 4. Redirect unauthenticated requests
+    if (
+        (isAdminRoute || isCustomerRoute) &&
+        !hasSession
+    ) {
+        return applySecurityHeaders(
+            NextResponse.redirect(
+                new URL('/login', req.url)
+            )
+        )
     }
 
-    // 3. Customer routes — no cookie → send to login
-    if (AUTH_ROUTES.some((r) => pathname.startsWith(r))) {
-        if (!hasSession) {
-            const loginUrl = new URL('/login', req.url)
-            loginUrl.searchParams.set('callbackUrl', req.url)
-            return applySecurityHeaders(NextResponse.redirect(loginUrl))
-        }
-    }
-
-    // 4. Authorized — forward to server. Server components do the real role check.
-    return applySecurityHeaders(NextResponse.next())
+    // 5. Continue to server-side authentication.
+    // Cookie presence alone does not grant admin access.
+    // The admin layout verifies the session, current
+    // database role and active account status.
+    return applySecurityHeaders(
+        NextResponse.next()
+    )
 }
