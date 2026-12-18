@@ -42,7 +42,11 @@ const COPY = {
         updateFailed: 'Failed to update image.', deleteOk: 'Image removed from gallery.',
         deleteFailed: 'Failed to remove image.',
         confirmDelete: 'Remove this image from the gallery?',
-        storageNotice: 'Removing a gallery record does not yet remove its Cloudinary asset.',
+        storageNotice: 'New, unshared gallery uploads will also be removed from Cloudinary.',
+        storageDeleted: 'Image removed from gallery and Cloudinary.',
+        storageShared: 'Gallery image removed. Shared Cloudinary asset retained.',
+        storageLegacy: 'Gallery image removed. Existing or external asset retained.',
+        storageFailed: 'Gallery image removed, but storage cleanup needs attention.',
     },
     ta: {
         heading: 'புகைப்பட மேலாண்மை', back: 'நிர்வாக முகப்புக்குத் திரும்பு',
@@ -63,7 +67,11 @@ const COPY = {
         updateFailed: 'புகைப்படத்தைப் புதுப்பிக்க முடியவில்லை.', deleteOk: 'கேலரியிலிருந்து புகைப்படம் நீக்கப்பட்டது.',
         deleteFailed: 'புகைப்படத்தை நீக்க முடியவில்லை.',
         confirmDelete: 'இந்தப் புகைப்படத்தைக் கேலரியிலிருந்து நீக்கவா?',
-        storageNotice: 'கேலரியிலிருந்து நீக்குவது Cloudinary கோப்பை இன்னும் நீக்காது.',
+        storageNotice: 'புதிதாகப் பதிவேற்றிய, பகிரப்படாத புகைப்படங்கள் Cloudinary இலிருந்தும் நீக்கப்படும்.',
+        storageDeleted: 'கேலரி மற்றும் Cloudinary இலிருந்து புகைப்படம் நீக்கப்பட்டது.',
+        storageShared: 'கேலரியிலிருந்து நீக்கப்பட்டது. பகிரப்பட்ட Cloudinary கோப்பு தக்கவைக்கப்பட்டது.',
+        storageLegacy: 'கேலரியிலிருந்து நீக்கப்பட்டது. பழைய அல்லது வெளிப்புறக் கோப்பு தக்கவைக்கப்பட்டது.',
+        storageFailed: 'கேலரியிலிருந்து நீக்கப்பட்டது. சேமிப்பகத்தைச் சுத்தம் செய்ய வேண்டும்.',
     },
 } as const
 
@@ -247,7 +255,16 @@ export default function AdminGalleryPage() {
             if (!res.ok) throw new Error('delete')
             setImages(previous => previous.filter(item => item.id !== image.id))
             if (editingId === image.id) setEditingId(null)
-            toast.success(t.deleteOk)
+            const data = await res.json().catch(() => ({}))
+            if (data.storageStatus === 'deleted' || data.storageStatus === 'already_missing') {
+                toast.success(t.storageDeleted)
+            } else if (data.storageStatus === 'retained_shared') {
+                toast(t.storageShared)
+            } else if (data.storageStatus === 'retained_legacy') {
+                toast(t.storageLegacy)
+            } else {
+                toast.error(t.storageFailed)
+            }
             await fetchImages()
         } catch {
             toast.error(t.deleteFailed)
