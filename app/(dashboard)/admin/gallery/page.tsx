@@ -164,6 +164,7 @@ export default function AdminGalleryPage() {
                 try {
                     const form = new FormData()
                     form.append('file', item.file)
+                    form.append('purpose', 'gallery')
                     const upload = await fetch('/api/upload', { method: 'POST', body: form })
                     if (!upload.ok) {
                         toast.error(item.file.name + ': ' + t.uploadFailed)
