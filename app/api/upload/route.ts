@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { v2 as cloudinary } from 'cloudinary'
 import sharp from 'sharp'
+import { randomUUID } from 'node:crypto'
 
 export const runtime = 'nodejs'
 
@@ -108,6 +109,11 @@ export async function POST(req: Request) {
         // Read uploaded file
         const formData = await req.formData()
         const file = formData.get('file')
+        const purpose = formData.get('purpose')
+
+        if (purpose !== null && purpose !== 'gallery' && purpose !== 'product') {
+            return NextResponse.json({ error: 'Invalid upload purpose' }, { status: 400 })
+        }
 
         if (!(file instanceof File) || file.size === 0) {
             return NextResponse.json(
@@ -208,7 +214,11 @@ export async function POST(req: Request) {
             base64Image,
             {
                 asset_folder: UPLOAD_FOLDER,
-                public_id_prefix: UPLOAD_FOLDER,
+                // Dedicated gallery public IDs distinguish newly uploaded gallery assets.
+                // Assets stay in the existing environment folder and use its existing permissions.
+                ...(purpose === 'gallery'
+                    ? { public_id: `${UPLOAD_FOLDER}/gallery/${randomUUID()}` }
+                    : { public_id_prefix: UPLOAD_FOLDER }),
                 resource_type: 'image',
                 unique_filename: true,
                 overwrite: false,
