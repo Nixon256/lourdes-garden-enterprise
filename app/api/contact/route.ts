@@ -1,8 +1,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { adminAccess } from '@/lib/auth/adminAccess'
 
 // Rate limiting
 const rateLimitMap = new Map<
@@ -179,19 +178,11 @@ export async function POST(request: NextRequest) {
 // GET: Fetch contact submissions — administrators only
 export async function GET() {
     try {
-        const session = await getServerSession(authOptions)
-
-        if (
-            !session ||
-            !session.user ||
-            (
-                session.user.role !== 'ADMIN' &&
-                session.user.role !== 'SUPER_ADMIN'
-            )
-        ) {
+        const access = await adminAccess()
+        if (access !== 200) {
             return NextResponse.json(
                 { error: 'Unauthorized' },
-                { status: 401 }
+                { status: access }
             )
         }
 
@@ -203,9 +194,7 @@ export async function GET() {
         })
 
         return NextResponse.json({ submissions })
-    } catch (error) {
-        console.error('Error fetching submissions:', error)
-
+    } catch {
         return NextResponse.json(
             {
                 error: 'Failed to fetch submissions.',

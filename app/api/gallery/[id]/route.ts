@@ -1,3 +1,4 @@
+import { hasOtherReferences } from '@/lib/assetReferences'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -50,21 +51,6 @@ function getManagedGalleryAsset(rawUrl: string) {
     } catch {
         return null
     }
-}
-
-// The UUID check also catches transformed image URLs and rich-text references.
-// The query is parameterized and returns a boolean, not any user data.
-async function hasOtherReferences(uuid: string): Promise<boolean> {
-    const rows = await prisma.$queryRaw<{ referenced: boolean }[]>`SELECT EXISTS (
-        SELECT 1 FROM "GalleryImage" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "Product" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "ProductImage" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "Category" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "Document" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "Review" t WHERE strpos(to_jsonb(t)::text, ${uuid}) > 0
-        UNION ALL SELECT 1 FROM "User" t WHERE strpos(coalesce(t.image, ''), ${uuid}) > 0
-    ) AS referenced`
-    return rows.length !== 1 || rows[0].referenced !== false
 }
 
 // Update gallery image metadata (does not change the stored URL).

@@ -1,3 +1,4 @@
+import { hasOtherReferences } from '@/lib/assetReferences'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
@@ -286,6 +287,10 @@ export async function DELETE(req: Request) {
                 { error: 'Invalid image public ID' },
                 { status: 400 }
             )
+        }
+
+        if (await hasOtherReferences(publicId.slice(prefix.length))) {
+            return NextResponse.json({ error: 'Image is still in use' }, { status: 409 })
         }
 
         // Delete image from Cloudinary

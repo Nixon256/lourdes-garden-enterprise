@@ -1,113 +1,66 @@
 'use client'
 
 import { useState } from 'react'
-import { Upload, X, Loader2, Image as ImageIcon } from 'lucide-react'
-import { toast } from 'react-hot-toast'
+import axios from 'axios'
 import Image from 'next/image'
+import { toast } from 'react-hot-toast'
+import { useLanguageStore } from '@/lib/store/useLanguageStore'
 
 interface ImageUploadProps {
-    value?: string
+    value: string
     onChange: (url: string) => void
-    onRemove: () => void
+    onBusy: (busy: boolean) => void
 }
 
-export default function ImageUpload({ value, onChange, onRemove }: ImageUploadProps) {
-    const [uploading, setUploading] = useState(false)
+export default function ImageUpload({ value, onChange, onBusy }: ImageUploadProps) {
+    const ta = useLanguageStore(s => s.language === 'ta')
+    const [progress, setProgress] = useState<number | null>(null)
 
-    const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0]
-        if (!file) return
-
-        // Validate file type
-        if (!file.type.startsWith('image/')) {
-            toast.error('Please upload an image file')
+    async function upload(file: File) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
+            toast.error(ta ? '5 MB வரை JPG, PNG அல்லது WebP படத்தைத் தேர்வுசெய்யவும்' : 'Choose a JPG, PNG or WebP image up to 5 MB')
             return
         }
-
-        // Validate file size (max 5MB)
-        if (file.size > 5 * 1024 * 1024) {
-            toast.error('Image size should be less than 5MB')
-            return
-        }
-
-        setUploading(true)
-
+        onBusy(true)
+        setProgress(0)
         try {
-            const formData = new FormData()
-            formData.append('file', file)
-
-            const res = await fetch('/api/upload', {
-                method: 'POST',
-                body: formData,
+            const form = new FormData()
+            form.append('file', file)
+            form.append('purpose', 'product')
+            const { data } = await axios.post('/api/upload', form, {
+                timeout: 120000,
+                onUploadProgress: ({ progress }) => setProgress(Math.round((progress ?? 0) * 100)),
             })
-
-            const data = await res.json()
-
-            if (res.ok) {
-                onChange(data.url)
-                toast.success('Image uploaded successfully')
-            } else {
-                toast.error(data.error || 'Upload failed')
-            }
+            if (!data.url) throw new Error()
+            onChange(data.url)
+            toast.success(ta ? 'படம் பதிவேற்றப்பட்டது' : 'Image uploaded')
         } catch (error) {
-            toast.error('Upload failed')
+            const status = axios.isAxiosError(error) ? error.response?.status : null
+            toast.error(status === 401 || status === 403
+                ? (ta ? 'நிர்வாகியாக உள்நுழையவும்' : 'Sign in as an administrator')
+                : (ta ? 'பதிவேற்றம் தோல்வி. படத்தைச் சரிபார்த்து மீண்டும் முயலவும்' : 'Upload failed. Check the image and try again'))
         } finally {
-            setUploading(false)
+            setProgress(null)
+            onBusy(false)
         }
     }
 
-    return (
-        <div className="space-y-4">
-            {value ? (
-                <div className="relative w-full h-64 rounded-lg border-2 border-gray-200 overflow-hidden group">
-                    <Image
-                        src={value}
-                        alt="Product"
-                        fill
-                        className="object-cover"
-                    />
-                    <button
-                        type="button"
-                        onClick={onRemove}
-                        className="absolute top-2 right-2 p-2 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition hover:bg-red-600"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
-            ) : (
-                <label
-                    className={`
-            flex flex-col items-center justify-center w-full h-64 
-            border-2 border-dashed rounded-lg cursor-pointer
-            ${uploading ? 'border-gray-300 bg-gray-50' : 'border-gray-300 hover:border-green-500 bg-gray-50 hover:bg-green-50'}
-            transition
-          `}
-                >
-                    <div className="flex flex-col items-center justify-center py-6">
-                        {uploading ? (
-                            <>
-                                <Loader2 className="w-12 h-12 text-gray-400 animate-spin mb-3" />
-                                <p className="text-sm text-gray-600">Uploading...</p>
-                            </>
-                        ) : (
-                            <>
-                                <Upload className="w-12 h-12 text-gray-400 mb-3" />
-                                <p className="mb-2 text-sm text-gray-600">
-                                    <span className="font-semibold">Click to upload</span> or drag and drop
-                                </p>
-                                <p className="text-xs text-gray-500">PNG, JPG, WEBP (MAX. 5MB)</p>
-                            </>
-                        )}
-                    </div>
-                    <input
-                        type="file"
-                        className="hidden"
-                        accept="image/*"
-                        onChange={handleUpload}
-                        disabled={uploading}
-                    />
-                </label>
-            )}
-        </div>
-    )
+    return <div className="space-y-3 rounded-lg border border-dashed border-gray-400 p-4 dark:border-gray-500">
+        {value && <div>
+            <Image unoptimized src={value} alt={ta ? 'தயாரிப்புப் படம்' : 'Product preview'} width={200} height={200} className="rounded-lg" />
+            <button type="button" disabled={progress !== null} className="text-red-600 dark:text-red-400" onClick={() => onChange('')}>
+                {ta ? 'படத்தை நீக்கு' : 'Remove image'}
+            </button>
+        </div>}
+        <label className="block cursor-pointer text-green-700 dark:text-green-300 focus-within:ring-2">
+            {ta ? 'படத்தைத் தேர்வுசெய்க' : 'Choose image'} · JPG, PNG, WebP (≤ 5 MB)
+            <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={progress !== null}
+                onChange={event => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) void upload(file)
+                }} />
+        </label>
+        {progress !== null && <div role="status">{ta ? 'பதிவேற்றப்படுகிறது' : 'Uploading'} {progress}%</div>}
+    </div>
 }

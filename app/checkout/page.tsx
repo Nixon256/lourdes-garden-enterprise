@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-hot-toast'
 import AddressForm from '@/components/checkout/AddressForm'
@@ -10,7 +10,8 @@ import Header from '@/components/layout/Header'
 
 export default function CheckoutPage() {
     const router = useRouter()
-    const { items, totalPrice, clearCart } = useCartStore()
+    const { items } = useCartStore()
+    const submitting = useRef(false)
     const [loading, setLoading] = useState(false)
     const [formData, setFormData] = useState({
         fullName: '',
@@ -38,6 +39,8 @@ export default function CheckoutPage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (submitting.current) return
+        submitting.current = true
         setLoading(true)
 
         try {
@@ -45,9 +48,8 @@ export default function CheckoutPage() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    items,
+                    items: items.map(({ slug, quantity, price }) => ({ slug, quantity, displayedPrice: price })),
                     shippingDetails: formData,
-                    total: totalPrice(),
                 }),
             })
 
@@ -56,14 +58,15 @@ export default function CheckoutPage() {
             if (res.ok) {
                 toast.success('Order placed successfully!')
                 router.push(`/checkout/success/${data.orderId}`)
+                return
             } else {
                 toast.error(data.error || 'Failed to place order')
             }
-        } catch (error) {
+        } catch {
             toast.error('Something went wrong')
-        } finally {
-            setLoading(false)
         }
+        submitting.current = false
+        setLoading(false)
     }
 
     if (items.length === 0) return null
