@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
     TrendingUp, Leaf, Globe, Award, Truck, ShieldCheck,
-    MapPin, Package, Users, BarChart3, ArrowRight, Star,
+    MapPin, Package, Users, BarChart3, ArrowRight, type LucideIcon,
     CalendarDays, Sprout, HandCoins, FlaskConical, ClipboardCheck,
     Warehouse, FileCheck2, BadgeCheck, Building2
 } from 'lucide-react'
@@ -34,7 +34,7 @@ function useCountUp(target: number, duration = 2200, isVisible: boolean) {
 }
 
 interface StatConfig {
-    icon: any
+    icon: LucideIcon
     value: number
     suffix: string
     label: string
@@ -70,8 +70,8 @@ function StatCard({ icon: Icon, value, suffix, label, labelTa, bgColor, textColo
     )
 }
 
-function ChainStep({ step, icon: Icon, title, titleTa, desc, descTa, isLast, language }: {
-    step: number; icon: any; title: string; titleTa: string; desc: string; descTa: string; isLast: boolean; language: string
+function ChainStep({ step, icon: Icon, title, titleTa, desc, descTa, language }: {
+    step: number; icon: LucideIcon; title: string; titleTa: string; desc: string; descTa: string; language: string
 }) {
     return (
         <div className="flex flex-col items-center gap-3 text-center" data-testid={`supply-chain-step-${step}`}>
@@ -95,11 +95,8 @@ function ChainStep({ step, icon: Icon, title, titleTa, desc, descTa, isLast, lan
 
 export default function BusinessGrowthSection() {
     const [isVisible, setIsVisible] = useState(false)
-    const [isMounted, setIsMounted] = useState(false)
     const sectionRef = useRef<HTMLDivElement>(null)
-    const { language } = useLanguageStore()
-
-    useEffect(() => { setIsMounted(true) }, [])
+    const lang = useLanguageStore(state => state.language)
 
     useEffect(() => {
         const observer = new IntersectionObserver(
@@ -109,8 +106,6 @@ export default function BusinessGrowthSection() {
         if (sectionRef.current) observer.observe(sectionRef.current)
         return () => observer.disconnect()
     }, [])
-
-    const lang = isMounted ? language : 'en'
 
     // ── Translations ──────────────────────────────────────────────────────
     const text = {
@@ -280,7 +275,7 @@ export default function BusinessGrowthSection() {
                         <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-start">
                             {supplyChain.map((step, i) => (
                                 <div key={i} className="flex flex-col md:flex-row items-center md:items-start gap-0">
-                                    <ChainStep step={i + 1} icon={step.icon} title={step.title} titleTa={step.titleTa} desc={step.desc} descTa={step.descTa} isLast={i === supplyChain.length - 1} language={lang} />
+                                    <ChainStep step={i + 1} icon={step.icon} title={step.title} titleTa={step.titleTa} desc={step.desc} descTa={step.descTa} language={lang} />
                                     {i < supplyChain.length - 1 && (
                                         <div className="hidden md:flex items-start pt-5 px-1 text-green-300">
                                             <ArrowRight className="w-5 h-5 flex-shrink-0" />
@@ -302,7 +297,7 @@ export default function BusinessGrowthSection() {
                         <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{t.certHeading}</h3>
                         <p className="text-gray-500 dark:text-gray-400 mt-2">{t.certDesc}</p>
                     </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 wrap-anywhere">
                         {certifications.map((cert, i) => (
                             <div
                                 key={i}

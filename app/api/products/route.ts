@@ -1,135 +1,56 @@
-import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { ProductStatus, type Prisma } from '@prisma/client'
+import { adminAccess } from '@/lib/auth/adminAccess'
 import { prisma } from '@/lib/prisma'
-import { ProductStatus, ProductType } from '@prisma/client'
+import { cleanHtml } from '@/lib/productInput'
+import { fail, saveProduct } from '@/lib/productWrite'
 
 export async function GET(req: Request) {
     try {
-        const { searchParams } = new URL(req.url)
-        const categoryId = searchParams.get('categoryId')
-        const status = searchParams.get('status')
-        const isFeatured = searchParams.get('isFeatured') === 'true'
-        const search = searchParams.get('search')
-        const page = parseInt(searchParams.get('page') || '1')
-        const limit = parseInt(searchParams.get('limit') || '10')
-        const skip = (page - 1) * limit
+        const query = new URL(req.url).searchParams
+        const page = Number(query.get('page') ?? 1)
+        const limit = Number(query.get('limit') ?? 10)
+        const status = query.get('status') as ProductStatus | null
+        const search = query.get('search')?.trim()
+        if (!Number.isInteger(page) || page < 1 || page > 1000000 || !Number.isInteger(limit)
+            || limit < 1 || limit > 100 || (status && !Object.values(ProductStatus).includes(status)))
+            return fail('invalid', 400)
 
-        const where = {
-            ...(categoryId && { categoryId }),
-            ...(status && { status: status as ProductStatus }),
-            ...(isFeatured && { isFeatured }),
-            ...(search && {
-                OR: [
-                    { name: { contains: search, mode: 'insensitive' as any } },
-                    { sku: { contains: search, mode: 'insensitive' as any } },
-                ],
-            }),
+        const admin = await adminAccess() === 200
+        if (!admin && status && status !== 'ACTIVE') return fail('access', 403)
+        const where: Prisma.ProductWhereInput = {
+            categoryId: query.get('categoryId') || undefined,
+            status: admin ? status || undefined : 'ACTIVE',
+            isFeatured: query.get('isFeatured') === 'true' || undefined,
+            ...(search && { OR: [
+                { name: { contains: search, mode: 'insensitive' } },
+                { nameTa: { contains: search, mode: 'insensitive' } },
+                { sku: { contains: search, mode: 'insensitive' } },
+            ] }),
         }
-
         const [products, total] = await Promise.all([
             prisma.product.findMany({
-                where,
-                include: {
-                    category: true,
-                    inventory: true,
-                },
-                orderBy: {
-                    createdAt: 'desc',
-                },
-                skip,
-                take: limit,
+                where, skip: (page - 1) * limit, take: limit,
+                include: { category: true, inventory: { select: { currentStock: true } } },
+                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
             }),
             prisma.product.count({ where }),
         ])
-
-        return NextResponse.json({
-            products,
-            pagination: {
-                total,
-                page,
-                limit,
-                totalPages: Math.ceil(total / limit),
-            },
-        })
-    } catch (error) {
-        console.error('[PRODUCTS_GET]', error)
-        return new NextResponse('Internal error', { status: 500 })
+        return Response.json({
+            products: products.map(product => ({
+                ...product,
+                ...(!admin && { wholesalePrice: undefined, exportPrice: undefined, totalRevenue: undefined, totalSold: undefined }),
+                descriptionEn: cleanHtml(product.descriptionEn),
+                descriptionTa: product.descriptionTa && cleanHtml(product.descriptionTa),
+                storyEn: product.storyEn && cleanHtml(product.storyEn),
+                storyTa: product.storyTa && cleanHtml(product.storyTa),
+            })),
+            pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+        }, { headers: { 'Cache-Control': 'private, no-store' } })
+    } catch {
+        return fail('server', 500)
     }
 }
 
 export async function POST(req: Request) {
-    try {
-        const session = await getServerSession(authOptions)
-
-        if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'SUPER_ADMIN')) {
-            return new NextResponse('Unauthorized', { status: 401 })
-        }
-
-        const body = await req.json()
-        const {
-            name,
-            sku,
-            slug,
-            type,
-            categoryId,
-            descriptionEn,
-            descriptionTa,
-            shortDescEn,
-            shortDescTa,
-            basePrice,
-            retailPrice,
-            wholesalePrice,
-            exportPrice,
-            unit,
-            weight,
-            primaryImage,
-            isOrganic,
-            isExportGrade,
-            isFeatured,
-            status,
-            initialStock = 0,
-        } = body
-
-        if (!name || !sku || !slug || !categoryId || !basePrice || !retailPrice) {
-            return new NextResponse('Missing required fields', { status: 400 })
-        }
-
-        const product = await prisma.product.create({
-            data: {
-                name,
-                sku,
-                slug,
-                type: type as ProductType,
-                categoryId,
-                descriptionEn,
-                descriptionTa,
-                shortDescEn,
-                shortDescTa,
-                basePrice,
-                retailPrice,
-                wholesalePrice,
-                exportPrice,
-                unit,
-                weight,
-                primaryImage,
-                isOrganic,
-                isExportGrade,
-                isFeatured,
-                status: status as ProductStatus,
-                inventory: {
-                    create: {
-                        currentStock: initialStock,
-                        availableStock: initialStock,
-                        warehouse: 'Main Warehouse',
-                    }
-                }
-            },
-        })
-
-        return NextResponse.json(product)
-    } catch (error) {
-        console.error('[PRODUCTS_POST]', error)
-        return new NextResponse('Internal error', { status: 500 })
-    }
+    return saveProduct(req)
 }

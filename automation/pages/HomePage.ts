@@ -1,4 +1,4 @@
-import { Page, Locator, expect } from '@playwright/test';
+import { Page, Locator } from '@playwright/test';
 import { BasePage } from './BasePage';
 
 export class HomePage extends BasePage {
@@ -24,7 +24,7 @@ export class HomePage extends BasePage {
     }
 
     async goto() {
-        await this.page.goto('/');
+        return this.page.goto('/');
     }
 
     getStatCard(label: string) {

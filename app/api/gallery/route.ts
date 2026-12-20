@@ -1,6 +1,6 @@
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { adminAccess } from '@/lib/auth/adminAccess'
 import { prisma } from '@/lib/prisma'
 
 // GET /api/gallery — public, returns all gallery images ordered by order asc
@@ -10,8 +10,7 @@ export async function GET() {
             orderBy: [{ order: 'asc' }, { uploadedAt: 'desc' }],
         })
         return NextResponse.json({ images })
-    } catch (error) {
-        console.error('[GALLERY_GET]', error)
+    } catch {
         return NextResponse.json({ error: 'Failed to fetch gallery images' }, { status: 500 })
     }
 }
@@ -19,10 +18,9 @@ export async function GET() {
 // POST /api/gallery — admin only, add a new gallery image
 export async function POST(req: Request) {
     try {
-        const session = await getServerSession(authOptions)
-        if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'SUPER_ADMIN')) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-        }
+        const access = await adminAccess()
+        if (access !== 200) return NextResponse.json({ error: 'Unauthorized' }, { status: access })
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         const body = await req.json()
         const { url, alt, category, order } = body
@@ -44,8 +42,7 @@ export async function POST(req: Request) {
         })
 
         return NextResponse.json({ image }, { status: 201 })
-    } catch (error) {
-        console.error('[GALLERY_POST]', error)
+    } catch {
         return NextResponse.json({ error: 'Failed to create gallery image' }, { status: 500 })
     }
 }

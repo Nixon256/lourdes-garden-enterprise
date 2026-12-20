@@ -3,17 +3,11 @@
 import Link from 'next/link'
 import { Leaf, MapPin, Mail, Phone } from 'lucide-react'
 import { useLanguageStore } from '@/lib/store/useLanguageStore'
-import { useEffect, useState } from 'react'
 import { trackEmailClick, trackPhoneClick, trackWhatsAppClick } from '@/lib/analytics'
 
 
 export default function Footer() {
-    const { language } = useLanguageStore()
-    const [isMounted, setIsMounted] = useState(false)
-
-    useEffect(() => {
-        setIsMounted(true)
-    }, [])
+    const language = useLanguageStore(state => state.language)
 
     const t = {
         en: {
@@ -50,12 +44,12 @@ export default function Footer() {
         }
     }
 
-    const content = isMounted ? t[language] : t.en
+    const content = t[language]
 
     return (
         <footer className="bg-gray-900 dark:bg-black text-white py-16 transition-colors">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-12 mb-12">
                     {/* Brand */}
                     <div className="col-span-1 md:col-span-2">
                         <div className="flex items-center gap-2 mb-6" data-testid="footer-brand">
@@ -113,7 +107,7 @@ export default function Footer() {
                                 <a
                                     href="mailto:lourdesgarden.odc@gmail.com"
                                     onClick={() => trackEmailClick('footer')}
-                                    className="hover:text-green-500 transition"
+                                    className="min-w-0 wrap-anywhere hover:text-green-500 transition"
                                     data-testid="footer-info-email"
                                 >
                                     lourdesgarden.odc@gmail.com

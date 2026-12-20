@@ -1,12 +1,11 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Dialog, Transition } from '@headlessui/react'
 import { X, Minus, Plus, Trash2, ShoppingBag } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useCartStore } from '@/lib/store/useCartStore'
-import { useRouter } from 'next/navigation'
 import { useLanguageStore } from '@/lib/store/useLanguageStore'
 
 export default function CartDrawer() {
@@ -19,12 +18,8 @@ export default function CartDrawer() {
         totalPrice
     } = useCartStore()
     const { language } = useLanguageStore()
-    const router = useRouter()
-    const [mounted, setMounted] = useState(false)
-
     useEffect(() => {
-        setMounted(true)
-        useCartStore.persist.rehydrate() // Keep rehydrate for cart store
+        void useCartStore.persist.rehydrate()
     }, [])
 
     const t = {
@@ -34,8 +29,8 @@ export default function CartDrawer() {
             emptyDesc: 'Start adding some premium products.',
             continue: 'Continue Shopping',
             subtotal: 'Subtotal',
-            checkout: 'Checkout',
-            shipping: 'Shipping and taxes calculated at checkout.',
+            enquire: 'Contact us',
+            notice: 'Online ordering is unavailable. Please contact us for enquiries.',
             or: 'or',
             remove: 'Remove',
             perUnit: 'per unit',
@@ -46,22 +41,15 @@ export default function CartDrawer() {
             emptyDesc: 'சிறந்த தயாரிப்புகளைச் சேர்க்கத் தொடங்குங்கள்.',
             continue: 'தொடர்ந்து ஷாப்பிங் செய்யுங்கள்',
             subtotal: 'மொத்தம்',
-            checkout: 'வெளியேறு (Checkout)',
-            shipping: 'ஷிப்பிங் மற்றும் வரிகள் செக்அவுட்டில் கணக்கிடப்படும்.',
+            enquire: 'தொடர்பு கொள்ளுங்கள்',
+            notice: 'இணையத்தில் தற்போது ஆர்டர் செய்ய இயலாது. விசாரணைகளுக்கு எங்களைத் தொடர்பு கொள்ளுங்கள்.',
             or: 'அல்லது',
             remove: 'நீக்கு',
             perUnit: 'ஒரு யூனிட்டிற்கு',
         }
     }
 
-    const content = mounted ? t[language] : t.en
-
-    if (!mounted) return null
-
-    const handleCheckout = () => {
-        closeCart()
-        router.push('/checkout')
-    }
+    const content = t[language]
 
     return (
         <Transition.Root show={isOpen} as={Fragment}>
@@ -152,7 +140,7 @@ export default function CartDrawer() {
                                                                         <div>
                                                                             <div className="flex justify-between text-base font-medium text-gray-900 dark:text-white">
                                                                                 <h3>
-                                                                                    <Link href={`/product/${item.slug}`} onClick={closeCart}>
+                                                                                    <Link href="/products" onClick={closeCart}>
                                                                                         {language === 'ta' && item.name === 'Organic Black Pepper' ? 'ஆர்கானிக் மிளகு' :
                                                                                             language === 'ta' && item.name === 'Mountain Banana' ? 'மலை வாழைப்பழம்' :
                                                                                                 language === 'ta' && item.name === 'Fresh Lemons' ? 'புதிய எலுமிச்சை' :
@@ -208,15 +196,15 @@ export default function CartDrawer() {
                                                     <p>₹{totalPrice()}</p>
                                                 </div>
                                                 <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">
-                                                    {content.shipping}
+                                                    {content.notice}
                                                 </p>
                                                 <div className="mt-6">
-                                                    <button
-                                                        onClick={handleCheckout}
+                                                    <Link href="/contact"
+                                                        onClick={closeCart}
                                                         className="flex w-full items-center justify-center rounded-md border border-transparent bg-green-600 px-6 py-3 text-base font-medium text-white shadow-sm hover:bg-green-700 transition"
                                                     >
-                                                        {content.checkout}
-                                                    </button>
+                                                        {content.enquire}
+                                                    </Link>
                                                 </div>
                                                 <div className="mt-6 flex justify-center text-center text-sm text-gray-500 dark:text-gray-400">
                                                     <p>

@@ -1,7 +1,12 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
+.npm/
+.npm-local/
+.npm-cache/
+npm-cache/
+_cacache/
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,10 +16,13 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage/
+playwright-report/
+playwright/.cache/
+blob-report/
 
 # next.js
-/.next/
+.next/
 /out/
 
 # production
@@ -25,6 +33,9 @@
 *.pem
 
 # debug
+*.log
+*.log.*
+logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -34,6 +45,26 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+.envrc
+.npmrc
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+credentials*.json
+service-account*.json
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+application_default_credentials.json
+gha-creds-*.json
+secrets/
+.secrets/
+*.tmp
+*.swp
+*~
 backup-v1/
 test-results/
 *.xlsx

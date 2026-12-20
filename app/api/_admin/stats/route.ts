@@ -1,14 +1,12 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { adminAccess } from '@/lib/auth/adminAccess'
 
 export async function GET() {
     try {
-        const session = await getServerSession(authOptions)
-
-        if (!session || (session.user.role !== 'ADMIN' && session.user.role !== 'SUPER_ADMIN')) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        const access = await adminAccess()
+        if (access !== 200) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: access })
         }
 
         const [productCount, galleryCount, latestProduct] = await Promise.all([
@@ -26,8 +24,7 @@ export async function GET() {
             latestProduct: latestProduct?.name || 'None',
             lastUpdated: latestProduct?.updatedAt
         })
-    } catch (error) {
-        console.error('Error fetching dashboard stats:', error)
+    } catch {
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
     }
 }
