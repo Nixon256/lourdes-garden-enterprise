@@ -1,3 +1,4 @@
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { NextResponse } from 'next/server'
 import { adminAccess } from '@/lib/auth/adminAccess'
 import { prisma } from '@/lib/prisma'
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
     try {
         const access = await adminAccess()
         if (access !== 200) return NextResponse.json({ error: 'Unauthorized' }, { status: access })
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         const body = await req.json()
         const { url, alt, category, order } = body

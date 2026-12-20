@@ -1,5 +1,6 @@
 'use client'
 
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -88,22 +89,20 @@ const CATEGORY_COLORS: Record<string, string> = {
 }
 
 function LocalPreview({ file, title }: { file: File; title: string }) {
-    const [src, setSrc] = useState('')
+    const preview = useRef<HTMLImageElement>(null)
     useEffect(() => {
         const url = URL.createObjectURL(file)
-        setSrc(url)
+        if (preview.current) preview.current.src = url
         return () => URL.revokeObjectURL(url)
     }, [file])
     // Local object URLs are temporary and do not need Next.js image optimization.
     // eslint-disable-next-line @next/next/no-img-element
-    return src ? <img src={src} alt={title} className="h-20 w-20 flex-none rounded-lg object-cover" /> : null
+    return <img ref={preview} alt={title} className="h-20 w-20 flex-none rounded-lg object-cover" />
 }
 
 export default function AdminGalleryPage() {
     const language = useLanguageStore(state => state.language)
-    const [mounted, setMounted] = useState(false)
-    useEffect(() => { setMounted(true) }, [])
-    const t = COPY[mounted && language === 'ta' ? 'ta' : 'en']
+    const t = COPY[language]
 
     const [images, setImages] = useState<GalleryImage[]>([])
     const [loading, setLoading] = useState(true)
@@ -120,12 +119,12 @@ export default function AdminGalleryPage() {
     const nextId = useRef(0)
 
     const fetchImages = useCallback(async () => {
-        setLoadFailed(false)
         try {
             const res = await fetch('/api/gallery', { cache: 'no-store' })
             if (!res.ok) throw new Error('load')
             const data = await res.json()
             if (!Array.isArray(data.images)) throw new Error('response')
+            setLoadFailed(false)
             setImages(data.images)
         } catch {
             setLoadFailed(true)
@@ -278,7 +277,7 @@ export default function AdminGalleryPage() {
     const filtered = filter === 'all' ? images : images.filter(image => image.category === filter)
 
     return (
-        <div lang={mounted && language === 'ta' ? 'ta' : 'en'} className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+        <div lang={language} className="min-h-screen bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
             <Header />
             <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
                 <div className="flex items-center gap-3">
@@ -291,7 +290,9 @@ export default function AdminGalleryPage() {
                     </div>
                 </div>
 
-                <section className={PANEL}>
+                {!mediaWritesEnabled ? <p className={PANEL}>
+                    {language === 'ta' ? 'படங்களைத் தற்போது மாற்ற இயலாது.' : 'Image changes are unavailable.'}
+                </p> : <section className={PANEL}>
                     <h2 className="mb-4 text-lg font-semibold">{t.uploadHeading}</h2>
                     <div
                         onDragOver={event => event.preventDefault()}
@@ -337,7 +338,7 @@ export default function AdminGalleryPage() {
                         </button>
                         <button type="button" onClick={() => setPending([])} disabled={!!busy || pending.length === 0} className={SECONDARY}>{t.clear}</button>
                     </div>
-                </section>
+                </section>}
 
                 <div className="flex flex-wrap gap-2">
                     {(['all', ...CATEGORIES] as const).map(category => (
@@ -379,10 +380,10 @@ export default function AdminGalleryPage() {
                                         <>
                                             <p className="break-words text-sm font-semibold">{image.alt}</p>
                                             <span className={'inline-block rounded px-2 py-1 text-xs font-semibold ' + (CATEGORY_COLORS[image.category] || 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-200')}>{categoryLabel(image.category)}</span>
-                                            <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                            {mediaWritesEnabled && <div className="flex flex-wrap gap-2 border-t border-gray-100 pt-2 dark:border-gray-800">
                                                 <button type="button" className={SECONDARY} disabled={!!busy} onClick={() => startEdit(image)}><Tag className="h-4 w-4" />{t.edit}</button>
                                                 <button type="button" className={DANGER} disabled={!!busy} onClick={() => void removeImage(image)}><Trash2 className="h-4 w-4" />{t.remove}</button>
-                                            </div>
+                                            </div>}
                                         </>
                                     )}
                                 </div>

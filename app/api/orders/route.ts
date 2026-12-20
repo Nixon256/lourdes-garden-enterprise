@@ -3,35 +3,10 @@ import { adminAccess } from '@/lib/auth/adminAccess'
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
-import { checkoutInput, CheckoutError, createOrder } from '@/lib/checkout'
 
-export async function POST(req: Request) {
-    try {
-        if (req.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-            return NextResponse.json({ error: 'JSON required' }, { status: 415 })
-        }
-        const parsed = checkoutInput.safeParse(await req.json().catch(() => null))
-        if (!parsed.success) {
-            return NextResponse.json({ error: 'Check shipping details and cart quantities (1–99 per product).' }, { status: 400 })
-        }
-        const session = await getServerSession(authOptions)
-        if (session && !session.user?.id) throw new CheckoutError('Please sign in again.', 403)
-        const order = await prisma.$transaction(
-            tx => createOrder(tx, parsed.data, session?.user?.id),
-            { isolationLevel: 'Serializable' },
-        )
-        return NextResponse.json({ success: true, orderId: order.id })
-    } catch (error) {
-        if (error instanceof CheckoutError) {
-            return NextResponse.json({ error: error.message }, { status: error.status })
-        }
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
-            return NextResponse.json({ error: 'Cart changed. Please review and try again.' }, { status: 409 })
-        }
-        return NextResponse.json({ error: 'Failed to create order' }, { status: 500 })
-    }
+export function POST() {
+    return NextResponse.json({ error: 'Online ordering is unavailable. Please contact us.' },
+        { status: 403, headers: { 'Cache-Control': 'no-store' } })
 }
 
 export async function GET(req: Request) {

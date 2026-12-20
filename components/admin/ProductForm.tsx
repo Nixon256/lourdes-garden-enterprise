@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { toast } from 'react-hot-toast'
@@ -81,7 +82,7 @@ export default function ProductForm({ id }: { id?: string }) {
             const data = new FormData(form)
             if (!data.get('slug') || data.get('slug') === product?.slug) data.delete('slug')
             body = JSON.stringify({
-                ...Object.fromEntries(data), ...edits.current, primaryImage: image === product?.primaryImage ? undefined : image,
+                ...Object.fromEntries(data), ...edits.current, primaryImage: !mediaWritesEnabled || image === product?.primaryImage ? undefined : image,
                 inventoryId: inventory?.id, originalStock: inventory?.currentStock,
                 keywords: String(data.get('keywords')).split(',').map(k => k.trim()).filter(Boolean),
                 ...Object.fromEntries(flags.map(key => [key, data.has(key)])),

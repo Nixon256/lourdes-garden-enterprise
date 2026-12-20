@@ -1,3 +1,4 @@
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { hasOtherReferences } from '@/lib/assetReferences'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
         if (accessError) {
             return accessError
         }
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         // Reject oversized requests
         const contentLength = Number(
@@ -259,6 +261,7 @@ export async function DELETE(req: Request) {
         if (accessError) {
             return accessError
         }
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         // Verify environment configuration
         if (!UPLOAD_FOLDER || !isCloudinaryConfigured()) {

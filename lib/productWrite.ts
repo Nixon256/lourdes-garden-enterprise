@@ -1,3 +1,4 @@
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { Prisma } from '@prisma/client'
 import { adminAccess } from './auth/adminAccess'
 import { prisma } from './prisma'
@@ -20,6 +21,7 @@ export async function saveProduct(req: Request, id?: string) {
         const access = await adminAccess()
         if (access !== 200) return fail('access', access)
         const body = await req.json().catch(() => null)
+        if (!mediaWritesEnabled && body && Object.hasOwn(body, 'primaryImage')) return fail('media', 403)
         if (!id && body?.slug === '') delete body.slug
         if (!id) {
             const parsed = productInput.omit({ inventoryId: true, originalStock: true }).safeParse(body)

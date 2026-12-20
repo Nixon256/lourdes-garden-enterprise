@@ -112,45 +112,50 @@ test('inactive sessions cannot submit an order or fall back to guest', async () 
     expect([...db.guests, ...db.orders, ...db.addresses]).toHaveLength(0)
 })
 
-test('local checkout endpoint rejects malformed requests before database work', async ({ request, baseURL }) => {
-    test.skip(!baseURL || !['localhost','127.0.0.1'].includes(new URL(baseURL).hostname), 'Local only')
-    const invalid = await request.post('/api/orders', { data: { ...cart, items: [{ ...item, quantity: -1 }] } })
-    expect(invalid.status()).toBe(400)
-    const plain = await request.post('/api/orders', { data: 'invalid', headers: { 'Content-Type': 'text/plain' } })
-    expect(plain.status()).toBe(415)
+test('Release 1 refuses direct checkout before authentication or database work', async ({ request, baseURL }) => {
+    expect(baseURL).toBe('http://localhost:3000')
+    for (const data of [cart, { ...cart, items: [] }, 'invalid']) {
+        const response = await request.post('/api/orders', { data, maxRedirects: 0 })
+        expect(response.status()).toBe(403)
+        expect(await response.json()).toEqual({ error: 'Online ordering is unavailable. Please contact us.' })
+    }
+    for (const method of ['PUT','PATCH','DELETE']) {
+        expect((await request.fetch('/api/orders', { method, maxRedirects: 0 })).status()).toBe(405)
+    }
 })
 
-test('checkout keeps cart on conflict and submits only one request per attempt', async ({ page, baseURL }) => {
-    test.skip(!baseURL || !['localhost','127.0.0.1'].includes(new URL(baseURL).hostname), 'Local only')
-    test.setTimeout(60000)
+test('Release 1 directs checkout and old confirmation links to enquiries', async ({ request, baseURL }) => {
+    expect(baseURL).toBe('http://localhost:3000')
+    for (const path of ['/checkout','/checkout/success/QA-AUTO-none']) {
+        const response = await request.get(path,{maxRedirects:0})
+        expect([307,308]).toContain(response.status())
+        expect(new URL(response.headers().location,baseURL).pathname).toBe('/contact')
+    }
+})
+
+test('Release 1 keeps the cart and provides an enquiry link in both languages', async ({ page, baseURL }) => {
+    expect(baseURL).toBe('http://localhost:3000')
     await page.route('**/*', route => {
-        const target = new URL(route.request().url())
-        return target.origin === new URL(baseURL!).origin ? route.continue() : route.abort()
+        const url = new URL(route.request().url())
+        if (url.origin !== baseURL || route.request().method() !== 'GET') return route.abort()
+        if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { products: [], images: [] } })
+        return route.continue()
     })
-    await page.addInitScript(() => {
-        const items = [{ id: 'p1', slug: 'pepper', name: 'Pepper', quantity: 3, price: 10.15 }]
-        localStorage.setItem('lourdes-garden-cart', JSON.stringify({ state: { items }, version: 0 }))
-    })
-    const bodies: Record<string, unknown>[] = []
-    await page.route('**/api/orders', async route => {
-        bodies.push(route.request().postDataJSON())
-        if (bodies.length === 1) return route.fulfill({ status: 409, json: { error: 'Price changed' } })
-        return route.fulfill({ json: { success: true, orderId: 'test-only' } })
-    })
-    await page.goto('/checkout')
-    const form = page.locator('main form')
-    const fields = form.locator('input[required]')
-    for (const [index, value] of Object.values(shippingDetails).entries()) await fields.nth(index).fill(value)
-    await form.evaluate(element => {
-        const checkout = element as HTMLFormElement
-        checkout.requestSubmit()
-        checkout.requestSubmit()
-    })
-    await expect(page.getByText('Price changed')).toBeVisible()
-    expect(bodies).toHaveLength(1)
-    expect(bodies[0]).not.toHaveProperty('total')
-    expect(bodies[0].items).toEqual([{ slug: 'pepper', quantity: 3, displayedPrice: 10.15 }])
-    await form.getByRole('button', { name: 'Place Order' }).click()
-    await expect(page).toHaveURL(/checkout\/success\/test-only/, { timeout: 15000 })
-    expect(bodies).toHaveLength(2)
+    for (const [language, label] of [['en','Contact us'],['ta','தொடர்பு கொள்ளுங்கள்']]) {
+        await page.goto('/products')
+        await page.evaluate(lang => {
+            const items = [{ id:'QA-AUTO-local',slug:'pepper',name:'QA-AUTO-pepper',quantity:2,price:15 }]
+            localStorage.setItem('lourdes-garden-cart', JSON.stringify({ state: { items, isOpen:true }, version:0 }))
+            localStorage.setItem('lourdes-garden-language', JSON.stringify({ state: { language:lang }, version:0 }))
+        },language)
+        await page.reload()
+        const drawer = page.getByRole('dialog')
+        await expect(drawer.getByText('QA-AUTO-pepper')).toBeVisible()
+        await expect(drawer.locator('a[href="/checkout"]')).toHaveCount(0)
+        const link = drawer.getByRole('link',{name:label,exact:true})
+        await expect(link).toHaveAttribute('href','/contact')
+        await link.click()
+        await expect(page).toHaveURL(baseURL+'/contact')
+        expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('lourdes-garden-cart')!).state.items.length)).toBe(1)
+    }
 })

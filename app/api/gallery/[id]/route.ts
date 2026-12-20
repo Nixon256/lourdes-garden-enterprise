@@ -1,3 +1,4 @@
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { hasOtherReferences } from '@/lib/assetReferences'
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
@@ -58,6 +59,7 @@ export async function PATCH(req: Request, props: { params: Promise<{ id: string 
     try {
         const denied = await authorizeAdmin()
         if (denied) return denied
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         const { id } = await props.params
         const body = await req.json()
@@ -92,6 +94,7 @@ export async function DELETE(_req: Request, props: { params: Promise<{ id: strin
     try {
         const denied = await authorizeAdmin()
         if (denied) return denied
+        if (!mediaWritesEnabled) return NextResponse.json({ error: 'Media is read-only' }, { status: 403 })
 
         const { id } = await props.params
         const image = await prisma.galleryImage.findUnique({

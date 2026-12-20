@@ -1,5 +1,6 @@
 'use client'
 
+import { mediaWritesEnabled } from '@/lib/mediaPolicy'
 import { useState } from 'react'
 import axios from 'axios'
 import Image from 'next/image'
@@ -15,6 +16,11 @@ interface ImageUploadProps {
 export default function ImageUpload({ value, onChange, onBusy }: ImageUploadProps) {
     const ta = useLanguageStore(s => s.language === 'ta')
     const [progress, setProgress] = useState<number | null>(null)
+
+    if (!mediaWritesEnabled) return <div className="space-y-2">
+        {value && <Image unoptimized src={value} alt={ta ? 'தயாரிப்புப் படம்' : 'Product preview'} width={200} height={200} className="rounded-lg" />}
+        <p className="text-sm">{ta ? 'படங்களைத் தற்போது மாற்ற இயலாது.' : 'Image changes are unavailable.'}</p>
+    </div>
 
     async function upload(file: File) {
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
