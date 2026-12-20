@@ -140,7 +140,7 @@ export default function CartDrawer() {
                                                                         <div>
                                                                             <div className="flex justify-between text-base font-medium text-gray-900 dark:text-white">
                                                                                 <h3>
-                                                                                    <Link href={`/product/${item.slug}`} onClick={closeCart}>
+                                                                                    <Link href="/products" onClick={closeCart}>
                                                                                         {language === 'ta' && item.name === 'Organic Black Pepper' ? 'ஆர்கானிக் மிளகு' :
                                                                                             language === 'ta' && item.name === 'Mountain Banana' ? 'மலை வாழைப்பழம்' :
                                                                                                 language === 'ta' && item.name === 'Fresh Lemons' ? 'புதிய எலுமிச்சை' :
